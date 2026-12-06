@@ -1,4 +1,4 @@
-# Teman Bicara AI (v5.1 - Ruang Curhat Natural & Healing Planner Terpisah)
+# YourDiary (v5.1 - Ruang Curhat Natural & Healing Planner Terpisah)
 
 Fitur utama:
 1. **Analitik & Check-In:** Pencatatan emosi, reframing AI, korelasi kategori vs. stres, dan Adaptive Action Plan.
