@@ -197,6 +197,7 @@ export default function TemanBicaraDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: textToSend,
+          history: messages.slice(-8).map(({ sender, text }) => ({ sender, text })),
           kategori: selectedCategory,
         }),
       });
