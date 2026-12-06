@@ -1,6 +1,6 @@
 {
-  "name": "Teman Bicara AI - Ruang Fokus Terpisah",
-  "short_name": "Teman Bicara",
+  "name": "YourDiary - Ruang Fokus Terpisah",
+  "short_name": "YourDiary",
   "description": "Aplikasi web pendamping emosional berbasis AI dengan ruang terpisah: Analitik & Check-In, Ruang Curhat Natural, Healing Planner Indonesia (Maps & Budget), dan Doctor Readiness Report.",
   "start_url": "/",
   "display": "standalone",
