@@ -1,7 +1,7 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'Teman Bicara AI | Ruang Curhat Natural & Healing Planner Indonesia Terpisah',
+  title: 'YourDiary | Ruang Curhat Natural & Healing Planner Indonesia Terpisah',
   description: 'Aplikasi web pendamping emosional berbasis AI dengan ruang terpisah: Analitik & Check-In, Ruang Curhat Natural, Healing Planner Indonesia (Maps & Budget), dan Doctor Readiness Report.',
   manifest: '/manifest.json',
 };

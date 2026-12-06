@@ -256,7 +256,7 @@ export default function TemanBicaraDashboard() {
         <div className="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">Teman Bicara AI</h1>
+              <h1 className="text-xl font-bold tracking-tight">YourDiary</h1>
               <span className="text-xs bg-white/70 border border-[#cbc7df] px-2.5 py-0.5 rounded-full text-[#656083]">
                 Tools Terpisah • Indonesia • PWA
               </span>
