@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
-import { query } from '@/lib/db';
 
 const CRISIS_KEYWORDS = [
   'bunuh diri',
@@ -10,32 +9,32 @@ const CRISIS_KEYWORDS = [
   'ingin mati',
 ];
 
-function buildNaturalFallback(message, kategori) {
-  const lower = message.toLowerCase();
-
-  if (lower.includes('capek') || lower.includes('lelah') || lower.includes('burnout')) {
-    return 'Kedengarannya kamu lagi bener-bener kehabisan energi ya. Nggak apa-apa kok kalau sekarang rasanya berat—kalau boleh cerita, hal apa yang paling bikin kamu ngerasa secapek ini akhir-akhir ini?';
-  }
-  if (lower.includes('skripsi') || lower.includes('tugas') || lower.includes('dosen') || lower.includes('kuliah')) {
-    return 'Urusan kuliah dan revisian emang sering bikin kepala penuh ya. Sekarang bagian mana yang paling bikin kamu kepikiran terus?';
-  }
-  if (lower.includes('bingung') || lower.includes('stres') || lower.includes('pusing')) {
-    return 'Pasti rasanya nggak nyaman banget kalau lagi numpuk dan bikin bingung gitu. Cerita aja pelan-pelan, apa yang sebenarnya lagi paling ngeganjel di pikiranmu sekarang?';
-  }
-
-  return `Ceritain aja pelan-pelan, aku di sini buat dengerin kok. Soal hal di ${kategori.toLowerCase()} tadi, bagian mana yang paling bikin kamu ngerasa berat sekarang?`;
-}
-
 export async function POST(request) {
   const startTime = Date.now();
   try {
-    const { message, kategori = 'Diri Sendiri' } = await request.json();
+    const body = await request.json();
+    const { message, kategori = 'Diri Sendiri' } = body;
 
-    if (!message || !message.trim()) {
+    if (typeof message !== 'string' || !message.trim()) {
       return NextResponse.json({ error: 'Pesan curhat tidak boleh kosong.' }, { status: 400 });
     }
 
     const lowerMsg = message.toLowerCase();
+    const category = typeof kategori === 'string' ? kategori : 'Diri Sendiri';
+    const history = Array.isArray(body.history)
+      ? body.history
+          .slice(-8)
+          .filter(
+            (item) =>
+              item &&
+              (item.sender === 'user' || item.sender === 'ai') &&
+              typeof item.text === 'string'
+          )
+          .map((item) => ({
+            sender: item.sender,
+            text: item.text.slice(0, 1000),
+          }))
+      : [];
 
     const isCrisis = CRISIS_KEYWORDS.some((kw) => lowerMsg.includes(kw));
     if (isCrisis) {
@@ -48,19 +47,18 @@ export async function POST(request) {
       });
     }
 
-    try {
-      await query(
-        `INSERT INTO chat_messages (session_id, sender, message_text) VALUES (1, 'user', $1);`,
-        [message]
+    if (!process.env.GEMINI_API_KEY) {
+      console.error('Chat unavailable: GEMINI_API_KEY is not configured.');
+      return NextResponse.json(
+        { error: 'Layanan AI belum dikonfigurasi. Admin perlu memeriksa pengaturan Gemini di Vercel.' },
+        { status: 503 }
       );
-    } catch (_) {}
+    }
 
-    let replyText = '';
-
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-        const prompt = `Kamu adalah Teman Bicara, teman ngobrol yang hangat, santai, dan empatik untuk mendengarkan curhat pengguna (NON-KLINIS).
+    const conversation = history
+      .map((item) => `${item.sender === 'user' ? 'Pengguna' : 'Teman Bicara'}: ${item.text}`)
+      .join('\n');
+    const prompt = `Kamu adalah Teman Bicara, teman ngobrol yang hangat, santai, dan empatik untuk mendengarkan curhat pengguna (NON-KLINIS).
 
 Gaya bicara & aturan wajib:
 1. Balas dengan bahasa Indonesia sehari-hari yang natural, mengalir, dan hangat seperti teman dekat yang benar-benar mendengarkan—bukan seperti robot, konselor kaku, atau artikel motivasi.
@@ -69,32 +67,38 @@ Gaya bicara & aturan wajib:
 4. Validasi perasaannya secara tulus, lalu ajukan maksimal 1 pertanyaan obrolan ringan yang bikin pengguna nyaman bercerita lebih lanjut (atau cukup temani kalau pengguna hanya ingin didengarkan).
 5. Dilarang memberikan diagnosis medis/psikologis dan jangan menyodorkan daftar tempat wisata/healing kecuali pengguna bertanya langsung.
 
-Konteks topik: ${kategori}
-Pesan pengguna: "${message}"`;
+Riwayat percakapan terakhir:
+${conversation || '(Belum ada percakapan sebelumnya)'}
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: prompt,
-        });
+Kategori konteks: ${category}
+Pesan terbaru pengguna: "${message}"`;
 
-        if (response.text && response.text.trim().length > 0) {
-          replyText = response.text.trim();
-        }
-      } catch (aiErr) {
-        replyText = '';
-      }
-    }
-
-    if (!replyText) {
-      replyText = buildNaturalFallback(message, kategori);
-    }
-
+    let response;
     try {
-      await query(
-        `INSERT INTO chat_messages (session_id, sender, message_text) VALUES (1, 'ai', $1);`,
-        [replyText]
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+      });
+    } catch (aiErr) {
+      console.error(
+        'Gemini chat request failed:',
+        aiErr instanceof Error ? aiErr.message : 'Unknown error'
       );
-    } catch (_) {}
+      return NextResponse.json(
+        { error: 'Gemini gagal merespons. Periksa API key, kuota, dan akses model di Google AI Studio.' },
+        { status: 502 }
+      );
+    }
+
+    const replyText = response.text?.trim();
+    if (!replyText) {
+      console.error('Gemini chat request returned an empty response.');
+      return NextResponse.json(
+        { error: 'Gemini mengirim balasan kosong. Coba kirim pesan lagi.' },
+        { status: 502 }
+      );
+    }
 
     return NextResponse.json({
       crisis: false,
@@ -103,15 +107,13 @@ Pesan pengguna: "${message}"`;
       reply: replyText,
     });
   } catch (error) {
+    console.error(
+      'Chat route request failed:',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
     return NextResponse.json(
-      {
-        crisis: false,
-        guardrail: 'Fallback Aman',
-        latencyMs: Date.now() - startTime,
-        reply:
-          'Maaf ya, koneksiku barusan agak tersendat. Coba kirim ulang ceritamu pelan-pelan, aku masih di sini buat dengerin kok.',
-      },
-      { status: 200 }
+      { error: 'Permintaan chat gagal diproses. Coba lagi sebentar.' },
+      { status: 500 }
     );
   }
 }
