@@ -1,0 +1,21 @@
+{
+  "name": "Teman Bicara AI - Ruang Fokus Terpisah",
+  "short_name": "Teman Bicara",
+  "description": "Aplikasi web pendamping emosional berbasis AI dengan ruang terpisah: Analitik & Check-In, Ruang Curhat Natural, Healing Planner Indonesia (Maps & Budget), dan Doctor Readiness Report.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#134e4a",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
